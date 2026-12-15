@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>조합원 추가분담금 수납관리</title>
+<style>
+  :root{
+    --line:#333; --line-soft:#c8ccd1; --head-bg:#ececec; --subhead-bg:#f5f5f5;
+    --ink:#111; --muted:#666; --accent:#1f3a5f;
+    --page-bg:#eef0f2; --panel:#fff; --focus:#fffbe6;
+    --bad:#b3261e; --good:#1a6b3c; --warn:#9a6700;
+  }
+  @media screen and (prefers-color-scheme:dark){
+    :root{
+      --line:#c9c9c9; --line-soft:#4d535b; --head-bg:#2b3038; --subhead-bg:#23272e;
+      --ink:#eaeaea; --muted:#9aa0a6; --accent:#8fb3e0;
+      --page-bg:#14171b; --panel:#1b1f25; --focus:#3a3520;
+      --bad:#ff8a80; --good:#7bd29a; --warn:#e3b341;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--page-bg); color:var(--ink);
+    font-family:"맑은 고딕","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",-apple-system,sans-serif;
+    font-size:14px; line-height:1.45}
+
+  .toolbar{position:sticky; top:0; z-index:20; background:var(--panel);
+    border-bottom:1px solid var(--line-soft); padding:10px 14px;
+    display:flex; gap:8px; flex-wrap:wrap; align-items:center}
+  .toolbar .title{font-weight:700; color:var(--accent); margin-right:auto; font-size:15px}
+  .btn{font-family:inherit; font-size:14px; cursor:pointer; text-decoration:none; display:inline-block;
+    border:1px solid var(--line); background:var(--panel); color:var(--ink);
+    padding:8px 13px; border-radius:6px; white-space:nowrap}
+  .btn:hover{background:var(--head-bg)}
+  .btn:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+  .btn.primary{background:var(--accent); color:#fff; border-color:var(--accent)}
+  .btn.small{padding:5px 10px; font-size:13px}
+  .status{font-size:12px; color:var(--muted)}
+
+  .tabs{display:flex; gap:4px; flex-wrap:wrap; max-width:1200px; margin:14px auto 0; padding:0 10px}
+  .tab{border:1px solid var(--line-soft); border-bottom:0; background:var(--subhead-bg); color:var(--ink);
+    padding:9px 16px; border-radius:8px 8px 0 0; cursor:pointer; font:inherit}
+  .tab.on{background:var(--panel); font-weight:700; color:var(--accent); border-color:var(--line)}
+  .tab .cnt{font-size:11px; color:var(--bad); font-weight:700; margin-left:4px}
+
+  .page{max-width:1200px; margin:0 auto 30px; background:var(--panel);
+    padding:20px 22px; border:1px solid var(--line)}
+  .view{display:none} .view.on{display:block}
+  h2{font-size:16px; margin:22px 0 8px; padding-bottom:5px; border-bottom:2px solid var(--line)}
+  h2:first-child{margin-top:0}
+  .desc{color:var(--muted); font-size:12.5px; margin:4px 0 10px}
+
+  .cards{display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; margin-bottom:6px}
+  .card{border:1px solid var(--line-soft); border-radius:8px; padding:11px 13px; background:var(--subhead-bg)}
+  .card .k{font-size:12px; color:var(--muted)}
+  .card .v{font-size:19px; font-weight:800; font-variant-numeric:tabular-nums; margin-top:2px}
+  .card .s{font-size:11.5px; color:var(--muted); margin-top:1px}
+  .bad{color:var(--bad)} .good{color:var(--good)} .warn{color:var(--warn)}
+
+  .bar{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:10px 0}
+  .bar .sp{margin-left:auto}
+  .chip{border:1px solid var(--line-soft); background:var(--panel); color:var(--ink); border-radius:16px;
+    padding:5px 12px; cursor:pointer; font:inherit; font-size:13px}
+  .chip.on{background:var(--accent); color:#fff; border-color:var(--accent)}
+  input[type=text],input[type=date],input[type=month],select,textarea{
+    font:inherit; color:var(--ink); background:var(--panel);
+    border:1px solid var(--line-soft); border-radius:6px; padding:6px 8px}
+  input:focus,select:focus,textarea:focus{outline:0; background:var(--focus); border-color:var(--accent)}
+
+  .tw{overflow-x:auto; border:1px solid var(--line)}
+  table.grid{width:100%; border-collapse:collapse; font-size:13px}
+  .grid th,.grid td{border:1px solid var(--line-soft); padding:6px 8px; white-space:nowrap}
+  .grid thead th{background:var(--head-bg); position:sticky; top:0; cursor:pointer; user-select:none; font-size:12.5px}
+  .grid td.n,.grid th.n{text-align:right; font-variant-numeric:tabular-nums}
+  .grid td.c{text-align:center}
+  .grid tfoot td{background:var(--head-bg); font-weight:700}
+  .grid tbody tr:hover{background:var(--subhead-bg)}
+  .empty{padding:26px; text-align:center; color:var(--muted)}
+  .tag{display:inline-block; font-size:11.5px; font-weight:700; padding:1px 8px; border-radius:10px; border:1px solid currentColor}
+
+  .box{border:1px solid var(--line-soft); border-radius:8px; padding:14px; margin:10px 0; background:var(--subhead-bg)}
+  .box h3{margin:0 0 6px; font-size:14px}
+  .maprow{display:flex; gap:8px; align-items:center; margin:5px 0; flex-wrap:wrap}
+  .maprow label{width:130px; font-weight:700; font-size:13px}
+  .maprow .req{color:var(--bad)}
+  textarea{width:100%; min-height:70px; line-height:1.6}
+  .hide{display:none !important}
+
+  @media screen and (max-width:640px){
+    .page{padding:12px; border-left:0; border-right:0}
+    .tab{padding:8px 10px; font-size:13px}
+    input[type=text],select,textarea{font-size:16px}
+    .toolbar .title{flex-basis:100%}
+  }
+  @media print{
+    @page{size:A4 landscape; margin:10mm}
+    body{background:#fff; color:#000; font-size:10px}
+    .toolbar,.tabs,.no-print{display:none !important}
+    .page{border:0; padding:0; max-width:none}
+    .tw{overflow:visible; border:0}
+    .grid thead th{position:static; background:#e9e9e9 !important; -webkit-print-color-adjust:exact; print-color-adjust:exact}
+    .grid th,.grid td{border-color:#000}
+  }
+</style>
+</head>
+<body>
+
+<div class="toolbar no-print">
+  <span class="title">조합원 추가분담금 수납관리</span>
+  <span class="status" id="status"></span>
+  <a class="btn" href="./">← 기장 의뢰서</a>
+  <button class="btn" onclick="exportAll()">📊 전체 엑셀 내보내기</button>
+  <button class="btn" onclick="window.print()">🖨️ 인쇄</button>
+</div>
+
+<div class="tabs no-print" id="tabs">
+  <button class="tab on" data-tab="board">현황판</button>
+  <button class="tab" data-tab="daily">일별 수납</button>
+  <button class="tab" data-tab="monthly">월별 수납</button>
+  <button class="tab" data-tab="deps">입금내역<span class="cnt" id="unmCnt"></span></button>
+  <button class="tab" data-tab="setup">자료 올리기 · 설정</button>
+</div>
+
+<div class="page">
+
+  <!-- ================= 현황판 ================= -->
+  <div class="view on" id="v-board">
+    <div class="cards" id="cards"></div>
+    <h2>조합원별 현황</h2>
+    <div class="bar no-print">
+      <span id="chips"></span>
+      <input type="text" id="q" placeholder="이름 · 동호수 · 가상계좌 검색" style="width:220px">
+      <span class="sp"></span>
+      <button class="btn small" onclick="exportView('board')">⬇ 이 목록 엑셀</button>
+      <button class="btn small" onclick="exportSms()">✉ 문자 발송용 엑셀</button>
+    </div>
+    <div class="tw"><table class="grid" id="t-board"></table></div>
+  </div>
+
+  <!-- ================= 일별 ================= -->
+  <div class="view" id="v-daily">
+    <h2>일별 수납 내역</h2>
+    <div class="bar no-print">
+      <label>조회 월 <select id="dailyMonth"></select></label>
+      <span class="sp"></span>
+      <button class="btn small" onclick="exportView('daily')">⬇ 엑셀</button>
+    </div>
+    <div class="tw"><table class="grid" id="t-daily"></table></div>
+    <div id="dailyDetail"></div>
+  </div>
+
+  <!-- ================= 월별 ================= -->
+  <div class="view" id="v-monthly">
+    <h2>월별 수납 내역</h2>
+    <div class="bar no-print"><span class="sp"></span>
+      <button class="btn small" onclick="exportView('monthly')">⬇ 엑셀</button></div>
+    <div class="tw"><table class="grid" id="t-monthly"></table></div>
+  </div>
+
+  <!-- ================= 입금내역 ================= -->
+  <div class="view" id="v-deps">
+    <h2>입금내역 (원본)</h2>
+    <p class="desc">가상계좌번호가 명부에 없는 입금은 <b class="bad">미매칭</b>으로 표시됩니다. ‘조합원 지정’ 칸에서 이름을 골라 직접 연결할 수 있습니다.</p>
+    <div class="bar no-print">
+      <button class="chip on" data-df="all">전체</button>
+      <button class="chip" data-df="unm">미매칭만</button>
+      <span class="sp"></span>
+      <button class="btn small" onclick="exportView('deps')">⬇ 엑셀</button>
+    </div>
+    <div class="tw"><table class="grid" id="t-deps"></table></div>
+    <datalist id="memList"></datalist>
+  </div>
+
+  <!-- ================= 자료 올리기 · 설정 ================= -->
+  <div class="view" id="v-setup">
+    <h2>① 조합원 명부 올리기</h2>
+    <p class="desc">조합원별 <b>가상계좌번호</b>가 핵심 키입니다. 같은 가상계좌번호가 다시 올라오면 그 조합원 정보가 새 내용으로 바뀝니다.</p>
+    <div class="bar">
+      <button class="btn primary" onclick="pick('mem')">📂 명부 엑셀 선택</button>
+      <span class="status" id="memInfo"></span>
+    </div>
+    <div id="map-mem"></div>
+
+    <h2>② 입금내역 올리기</h2>
+    <p class="desc">은행(가상계좌 서비스)에서 받은 입금내역 엑셀을 그대로 올립니다. 이미 올린 내역과 같은 줄은 자동으로 건너뛰므로, 기간이 겹쳐도 중복 집계되지 않습니다.</p>
+    <div class="bar">
+      <button class="btn primary" onclick="pick('dep')">📂 입금내역 엑셀 선택</button>
+      <span class="status" id="depInfo"></span>
+    </div>
+    <div id="map-dep"></div>
+    <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" class="hide">
+
+    <h2>③ 납부 회차 · 기준일</h2>
+    <p class="desc">납부기한이 지난 회차의 금액보다 적게 낸 조합원을 <b class="bad">연체</b>로 판정합니다. 기한을 비워 두면 연체 판정을 하지 않습니다.</p>
+    <div class="bar"><label>기준일 <input type="date" id="asOf"></label>
+      <span class="status">이 날짜를 기준으로 연체 여부를 계산합니다.</span></div>
+    <div class="tw" style="max-width:640px"><table class="grid" id="t-sched"></table></div>
+    <div class="bar"><button class="btn small" onclick="addSched()">＋ 회차 추가</button>
+      <span class="status" id="schedInfo"></span></div>
+
+    <h2>④ 문자 문구</h2>
+    <p class="desc">‘문자 발송용 엑셀’의 문구 칸에 들어갑니다. 사용 가능: {이름} {동호수} {가상계좌} {분담금} {납부액} {미납액} {연체액} {기준일}</p>
+    <textarea id="smsTpl"></textarea>
+
+    <h2>⑤ 자료 관리</h2>
+    <p class="desc">모든 자료는 <b>이 컴퓨터의 이 브라우저에만</b> 저장되며 인터넷으로 전송되지 않습니다. 다른 PC에서 보려면 백업 파일을 옮겨 불러오세요.</p>
+    <div class="bar">
+      <button class="btn" onclick="downloadTemplate()">📄 예시 엑셀(100명) 받기</button>
+      <button class="btn" onclick="loadSample()">🧪 예시 100명 넣어 보기</button>
+      <button class="btn" onclick="backup()">💾 백업 파일 저장</button>
+      <button class="btn" onclick="document.getElementById('restoreInput').click()">📥 백업 불러오기</button>
+      <input type="file" id="restoreInput" accept=".json" class="hide">
+      <button class="btn" onclick="clearDeps()">🗑 입금내역만 지우기</button>
+      <button class="btn" onclick="clearAll()">🗑 전체 초기화</button>
+    </div>
+  </div>
+</div>
+
+<script src="vendor/xlsx.full.min.js"></script>
+<script>
+/* =====================================================================
+   1. 자료(상태)
+   S.members : 조합원 명부   {vacct, name, unit, tel, no, total}
+   S.deps    : 입금내역      {id, date, time, vacct, payer, amount, memo, mk}
+               mk = 사람이 직접 지정한 조합원의 가상계좌번호(없으면 자동 매칭)
+   S.sched   : 납부 회차     {name, due(YYYY-MM-DD), pct}
+   ===================================================================== */
+const LS_KEY="sunapDoc_v1";
+const DEFAULT_SMS="[추가분담금 안내] {이름} 조합원님, {기준일} 기준 미납액은 {미납액}원입니다. 가상계좌 {가상계좌}로 납부 부탁드립니다.";
+let S=blank();
+function blank(){ return {members:[],deps:[],sched:[{name:"일시납",due:"",pct:100}],asOf:"",sms:DEFAULT_SMS}; }
+function save(){ try{ localStorage.setItem(LS_KEY,JSON.stringify(S)); }catch(e){ flash("⚠ 브라우저 저장 공간 부족 – 백업 파일로 저장하세요"); } }
+function load(){ try{ const d=JSON.parse(localStorage.getItem(LS_KEY)||"null"); if(d&&d.members) S=Object.assign(blank(),d); }catch(e){} }
+
+/* =====================================================================
+   2. 공통 도우미
+   ===================================================================== */
+const $=id=>document.getElementById(id);
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function comma(n){ return Math.round(n||0).toLocaleString("ko-KR"); }
+function today(){ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+let flashT; function flash(m){ $("status").textContent=m; clearTimeout(flashT); flashT=setTimeout(()=>$("status").textContent="",3500); }
+
+// 계좌번호 정리: 숫자만 남기고 앞자리 0 제거 (엑셀이 숫자로 저장해도 같은 값이 되도록)
+function acct(v){
+  if(typeof v==="number") v=v.toLocaleString("fullwide",{useGrouping:false});
+  return String(v==null?"":v).replace(/[^0-9]/g,"").replace(/^0+/,"");
+}
+// 금액 정리: "1,200,000원" → 1200000
+function money(v){
+  if(typeof v==="number") return v;
+  const t=String(v==null?"":v).replace(/[^0-9.\-]/g,""); const n=Number(t);
+  return t===""||!isFinite(n)?NaN:n;
+}
+// 날짜 정리: 엑셀 날짜숫자 / 20261201 / 2026.12.01 / 2026-12-01 13:22 → {date:"2026-12-01", time:"13:22:00"}
+function parseDate(v){
+  const p2=n=>String(n).padStart(2,"0");
+  if(typeof v==="number"){
+    if(v>19000000 && v<21000000) v=String(v);                      // 20261201 형태
+    else{
+      const o=XLSX.SSF.parse_date_code(v); if(!o||!o.y) return null;
+      return {date:o.y+"-"+p2(o.m)+"-"+p2(o.d), time:(o.H||o.M||o.S)?p2(o.H)+":"+p2(o.M)+":"+p2(Math.floor(o.S)):""};
+    }
+  }
+  const s=String(v==null?"":v).trim();
+  let m=s.match(/(\d{4})\D{0,2}(\d{1,2})\D{0,2}(\d{1,2})/);
+  if(!m){ const y=s.match(/^(\d{2})\D(\d{1,2})\D(\d{1,2})/); if(y) m=[0,"20"+y[1],y[2],y[3]]; }
+  if(!m) return null;
+  const mo=+m[2], d=+m[3]; if(mo<1||mo>12||d<1||d>31) return null;
+  const rest=s.slice(s.indexOf(m[3],s.indexOf(m[2])+m[2].length)+m[3].length);
+  const t=rest.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+  return {date:m[1]+"-"+p2(mo)+"-"+p2(d), time:t?p2(t[1])+":"+t[2]+":"+(t[3]||"00"):""};
+}
+function parseTime(v){
+  if(typeof v==="number" && v<1){ const s=Math.round(v*86400); const p=n=>String(n).padStart(2,"0"); return p(Math.floor(s/3600))+":"+p(Math.floor(s%3600/60))+":"+p(s%60); }
+  const t=String(v==null?"":v).match(/(\d{1,2}):?(\d{2}):?(\d{2})?/); return t?t[1].padStart(2,"0")+":"+t[2]+":"+(t[3]||"00"):"";
+}
+function dayDiff(a,b){ return Math.round((new Date(b+"T00:00:00")-new Date(a+"T00:00:00"))/86400000); }
+
+/* =====================================================================
+   3. 계산 : 가상계좌번호로 입금 ↔ 조합원 매칭, 납부·미납·연체 판정
+   ===================================================================== */
+function compute(){
+  const asOf=S.asOf||today();
+  const byAcct=new Map(S.members.map(m=>[m.vacct,m]));
+  const stat=new Map(S.members.map(m=>[m.vacct,{m,paid:0,cnt:0,last:""}]));
+  const unmatched=[];
+  S.deps.forEach(d=>{
+    const key=d.mk||d.vacct;                       // 직접 지정이 있으면 그것을 우선
+    const st=stat.get(key);
+    d._m=st?st.m:null;
+    if(!st){ unmatched.push(d); return; }
+    st.paid+=d.amount; st.cnt++; if(d.date>st.last) st.last=d.date;
+  });
+  const sched=S.sched.filter(s=>s.due).slice().sort((a,b)=>a.due<b.due?-1:1);
+  const rows=[...stat.values()].map(st=>{
+    const total=st.m.total||0, paid=st.paid;
+    let cum=0, dueNow=0, overFrom="";
+    sched.forEach(s=>{
+      cum+=total*(Number(s.pct)||0)/100;
+      if(s.due<=asOf){ dueNow=cum; if(!overFrom && paid<Math.round(cum)) overFrom=s.due; }
+    });
+    dueNow=Math.min(Math.round(dueNow),total);
+    const unpaid=Math.max(0,total-paid), overdue=Math.max(0,dueNow-paid);
+    const status= total>0&&paid>=total?"완납" : overdue>0?"연체" : paid>0?"부분납" : "미납";
+    return {m:st.m,total,paid,cnt:st.cnt,last:st.last,unpaid,overdue,over:Math.max(0,paid-total),
+            status,overDays:overdue>0&&overFrom?dayDiff(overFrom,asOf):0, rate:total?paid/total*100:0};
+  });
+  return {asOf,rows,unmatched,byAcct};
+}
+
+/* =====================================================================
+   4. 표 그리기 (화면용과 엑셀 내보내기가 같은 열 정의를 함께 씀)
+   열 정의: {h:제목, v:행→값, n:true(숫자), html:행→화면 표시, sum:true(합계)}
+   ===================================================================== */
+const sortState={};
+function drawTable(id,cols,rows,opt){
+  opt=opt||{};
+  const st=sortState[id];
+  if(st){ const c=cols[st.i]; if(c) rows=rows.slice().sort((a,b)=>{ const x=c.v(a),y=c.v(b); return (x<y?-1:x>y?1:0)*st.dir; }); }
+  let h="<thead><tr>"+cols.map((c,i)=>`<th class="${c.n?"n":""}" data-i="${i}">${esc(c.h)}${st&&st.i===i?(st.dir>0?" ▲":" ▼"):""}</th>`).join("")+"</tr></thead><tbody>";
+  if(!rows.length) h+=`<tr><td colspan="${cols.length}" class="empty">${esc(opt.empty||"자료가 없습니다")}</td></tr>`;
+  rows.forEach(r=>{ h+="<tr>"+cols.map(c=>`<td class="${c.n?"n":c.c?"c":""}">${c.html?c.html(r):c.n?comma(c.v(r)):esc(c.v(r))}</td>`).join("")+"</tr>"; });
+  h+="</tbody>";
+  if(rows.length && cols.some(c=>c.sum)){
+    h+="<tfoot><tr>"+cols.map((c,i)=>`<td class="${c.n?"n":""}">${c.sum?comma(rows.reduce((s,r)=>s+(Number(c.v(r))||0),0)):i===0?"합계 ("+rows.length+"건)":""}</td>`).join("")+"</tr></tfoot>";
+  }
+  const el=$(id); el.innerHTML=h;
+  el.querySelectorAll("thead th").forEach(th=>th.onclick=()=>{
+    const i=+th.dataset.i; const cur=sortState[id];
+    sortState[id]={i,dir:cur&&cur.i===i?-cur.dir:1}; render();
+  });
+  lastView[id]={cols,rows};
+}
+const lastView={};
+function toSheet(cols,rows,withSum){
+  const aoa=[cols.map(c=>c.h)].concat(rows.map(r=>cols.map(c=>c.v(r))));
+  if(withSum && rows.length && cols.some(c=>c.sum))
+    aoa.push(cols.map((c,i)=>c.sum?rows.reduce((s,r)=>s+(Number(c.v(r))||0),0):i===0?"합계":""));
+  const ws=XLSX.utils.aoa_to_sheet(aoa);
+  ws["!cols"]=cols.map((c,i)=>({wch:Math.min(40,Math.max(8,...aoa.map(a=>String(a[i]==null?"":a[i]).length*1.6)))}));
+  // 숫자 칸에 천 단위 쉼표 서식
+  for(let R=1;R<aoa.length;R++) cols.forEach((c,C)=>{ const cell=ws[XLSX.utils.encode_cell({r:R,c:C})]; if(cell&&c.n&&typeof cell.v==="number") cell.z="#,##0"; });
+  return ws;
+}
+function downloadBook(name,sheets){
+  const wb=XLSX.utils.book_new();
+  sheets.forEach(s=>XLSX.utils.book_append_sheet(wb,s.ws,s.name.slice(0,31)));
+  XLSX.writeFile(wb,name+"_"+(S.asOf||today()).replace(/-/g,"")+".xlsx");
+}
+
+/* ----- 열 정의 ----- */
+const TAG={완납:"good",부분납:"warn",미납:"",연체:"bad"};
+const COL_BOARD=[
+  {h:"조합원명",v:r=>r.m.name},{h:"동호수",v:r=>r.m.unit},{h:"연락처",v:r=>r.m.tel},
+  {h:"가상계좌",v:r=>r.m.vacctRaw||r.m.vacct},
+  {h:"분담금",v:r=>r.total,n:1,sum:1},{h:"납부액",v:r=>r.paid,n:1,sum:1},
+  {h:"미납액",v:r=>r.unpaid,n:1,sum:1,html:r=>r.unpaid?comma(r.unpaid):"-"},
+  {h:"연체액",v:r=>r.overdue,n:1,sum:1,html:r=>r.overdue?`<b class="bad">${comma(r.overdue)}</b>`:"-"},
+  {h:"연체일수",v:r=>r.overDays,n:1,html:r=>r.overDays?r.overDays+"일":"-"},
+  {h:"납부율(%)",v:r=>Math.round(r.rate*10)/10,n:1,html:r=>(Math.round(r.rate*10)/10)+"%"},
+  {h:"입금횟수",v:r=>r.cnt,n:1},{h:"최종입금일",v:r=>r.last,c:1},
+  {h:"상태",v:r=>r.status,c:1,html:r=>`<span class="tag ${TAG[r.status]}">${r.status}</span>${r.over?` <span class="tag warn">초과 ${comma(r.over)}</span>`:""}`},
+];
+const COL_DAILY=[{h:"입금일",v:r=>r.key,c:1},{h:"입금 건수",v:r=>r.cnt,n:1,sum:1},{h:"납부 조합원 수",v:r=>r.people,n:1},
+  {h:"수납액",v:r=>r.amt,n:1,sum:1},{h:"미매칭 입금액",v:r=>r.unm,n:1,sum:1},{h:"누계 수납액",v:r=>r.cum,n:1}];
+const COL_MONTHLY=[{h:"월",v:r=>r.key,c:1},{h:"입금 건수",v:r=>r.cnt,n:1,sum:1},{h:"납부 조합원 수",v:r=>r.people,n:1},
+  {h:"수납액",v:r=>r.amt,n:1,sum:1},{h:"미매칭 입금액",v:r=>r.unm,n:1,sum:1},{h:"누계 수납액",v:r=>r.cum,n:1}];
+const COL_DEPS=[{h:"입금일",v:d=>d.date,c:1},{h:"시간",v:d=>d.time,c:1},{h:"가상계좌",v:d=>d.vacctRaw||d.vacct},
+  {h:"입금자명",v:d=>d.payer},{h:"입금액",v:d=>d.amount,n:1,sum:1},
+  {h:"조합원명",v:d=>d._m?d._m.name:"",html:d=>d._m?esc(d._m.name)+(d.mk?' <span class="tag warn">직접지정</span>':""):'<span class="tag bad">미매칭</span>'},
+  {h:"동호수",v:d=>d._m?d._m.unit:""},{h:"비고",v:d=>d.memo}];
+
+/* =====================================================================
+   5. 화면 그리기
+   ===================================================================== */
+let filter="all", depFilter="all";
+const FILTERS=[["all","전체"],["payer","납부자"],["full","완납"],["unpaid","미납자"],["overdue","연체자"]];
+function passFilter(r){
+  return filter==="payer"?r.paid>0 : filter==="full"?r.status==="완납" : filter==="unpaid"?r.unpaid>0 : filter==="overdue"?r.overdue>0 : true;
+}
+function group(deps,keyFn){
+  const g=new Map();
+  deps.forEach(d=>{ const k=keyFn(d); let o=g.get(k); if(!o){ o={key:k,cnt:0,amt:0,unm:0,set:new Set()}; g.set(k,o); }
+    o.cnt++; if(d._m){ o.amt+=d.amount; o.set.add(d._m.vacct); } else o.unm+=d.amount; });
+  let cum=0;
+  return [...g.values()].sort((a,b)=>a.key<b.key?-1:1).map(o=>{ cum+=o.amt; return {key:o.key,cnt:o.cnt,amt:o.amt,unm:o.unm,people:o.set.size,cum}; });
+}
+
+function render(){
+  const C=compute(); const R=C.rows;
+  const sum=k=>R.reduce((s,r)=>s+r[k],0);
+  const total=sum("total"), paid=sum("paid"), unpaid=sum("unpaid"), overdue=sum("overdue");
+  const n=s=>R.filter(r=>r.status===s).length;
+  const unmAmt=C.unmatched.reduce((s,d)=>s+d.amount,0);
+
+  /* 카드 */
+  $("cards").innerHTML=[
+    ["조합원 수",comma(R.length)+" 명",`완납 ${n("완납")} · 부분납 ${n("부분납")} · 미납 ${n("미납")} · 연체 ${n("연체")}`,""],
+    ["분담금 총액",comma(total)+" 원","",""],
+    ["수납 총액",comma(paid)+" 원","수납률 "+(total?(paid/total*100).toFixed(1):"0.0")+"%","good"],
+    ["미납 총액",comma(unpaid)+" 원","미납자 "+R.filter(r=>r.unpaid>0).length+"명",""],
+    ["연체 총액",comma(overdue)+" 원","연체자 "+R.filter(r=>r.overdue>0).length+"명 · 기준일 "+C.asOf,"bad"],
+    ["미매칭 입금",comma(unmAmt)+" 원",C.unmatched.length+"건 – 입금내역 탭에서 확인",C.unmatched.length?"warn":""],
+  ].map(c=>`<div class="card"><div class="k">${c[0]}</div><div class="v ${c[3]}">${c[1]}</div><div class="s">${c[2]}</div></div>`).join("");
+  $("unmCnt").textContent=C.unmatched.length?C.unmatched.length:"";
+
+  /* 조합원별 현황 */
+  $("chips").innerHTML=FILTERS.map(f=>`<button class="chip ${filter===f[0]?"on":""}" data-f="${f[0]}">${f[1]} ${R.filter(r=>{const o=filter;filter=f[0];const p=passFilter(r);filter=o;return p;}).length}</button>`).join(" ");
+  const q=$("q").value.trim().toLowerCase();
+  let rows=R.filter(passFilter);
+  if(q) rows=rows.filter(r=>[r.m.name,r.m.unit,r.m.vacct,r.m.vacctRaw,r.m.tel].join(" ").toLowerCase().includes(q));
+  if(!sortState["t-board"]){
+    if(filter==="overdue") rows.sort((a,b)=>b.overdue-a.overdue);
+    else if(filter==="payer"||filter==="full") rows.sort((a,b)=>b.paid-a.paid);
+    else if(filter==="unpaid") rows.sort((a,b)=>b.unpaid-a.unpaid);
+  }
+  drawTable("t-board",COL_BOARD,rows,{empty:S.members.length?"조건에 맞는 조합원이 없습니다":"‘자료 올리기 · 설정’ 탭에서 조합원 명부를 먼저 올려 주세요"});
+
+  /* 일별 */
+  const months=[...new Set(S.deps.map(d=>d.date.slice(0,7)))].sort().reverse();
+  const selM=$("dailyMonth"); const curM=selM.value;
+  selM.innerHTML=`<option value="">전체 기간</option>`+months.map(m=>`<option ${m===curM?"selected":""}>${m}</option>`).join("");
+  const allDaily=group(S.deps,d=>d.date);
+  drawTable("t-daily",COL_DAILY,selM.value?allDaily.filter(r=>r.key.startsWith(selM.value)):allDaily,{empty:"입금내역이 없습니다"});
+
+  /* 월별 */
+  drawTable("t-monthly",COL_MONTHLY,group(S.deps,d=>d.date.slice(0,7)),{empty:"입금내역이 없습니다"});
+
+  /* 입금내역 */
+  const deps=(depFilter==="unm"?C.unmatched:S.deps).slice().sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));
+  const cols=COL_DEPS.concat([{h:"조합원 지정",v:d=>"",html:d=>d._m&&!d.mk?"":
+    `<input type="text" list="memList" data-assign="${d.id}" placeholder="이름 검색" style="width:150px" class="no-print">`
+    +(d.mk?` <button class="btn small no-print" data-unassign="${d.id}">해제</button>`:"")}]);
+  drawTable("t-deps",cols,deps,{empty:"입금내역이 없습니다"});
+  lastView["t-deps"]={cols:COL_DEPS,rows:deps};
+  $("memList").innerHTML=S.members.map(m=>`<option value="${esc(m.name+" | "+(m.unit||"")+" | "+(m.vacctRaw||m.vacct))}">`).join("");
+
+  /* 설정 */
+  $("memInfo").textContent="현재 조합원 "+S.members.length+"명";
+  $("depInfo").textContent="현재 입금 "+S.deps.length+"건";
+  drawSched();
+}
+
+function drawSched(){
+  let h="<thead><tr><th>회차명</th><th>납부기한</th><th class='n'>비율(%)</th><th></th></tr></thead><tbody>";
+  S.sched.forEach((s,i)=>{ h+=`<tr><td><input type="text" data-s="${i}" data-k="name" value="${esc(s.name)}" style="width:140px"></td>
+    <td><input type="date" data-s="${i}" data-k="due" value="${esc(s.due)}"></td>
+    <td class="n"><input type="text" data-s="${i}" data-k="pct" value="${esc(s.pct)}" style="width:70px;text-align:right"></td>
+    <td class="c"><button class="btn small" data-sdel="${i}">삭제</button></td></tr>`; });
+  $("t-sched").innerHTML=h+"</tbody>";
+  const p=S.sched.reduce((a,s)=>a+(Number(s.pct)||0),0);
+  $("schedInfo").innerHTML=Math.abs(p-100)<0.001?"비율 합계 100%":`<b class="bad">비율 합계가 ${p}% 입니다 (100%가 되어야 합니다)</b>`;
+}
+function addSched(){ S.sched.push({name:(S.sched.length+1)+"회차",due:"",pct:0}); save(); drawSched(); }
+
+/* =====================================================================
+   6. 엑셀 올리기 : 파일 읽기 → 열 자동 인식 → 사용자가 확인 → 가져오기
+   ===================================================================== */
+const FIELDS={
+  mem:[
+    {k:"vacct",label:"가상계좌번호",req:1,syn:["가상계좌","계좌번호","계좌"]},
+    {k:"name",label:"조합원명",req:1,syn:["조합원명","성명","이름","조합원"]},
+    {k:"total",label:"분담금(납부할 총액)",req:1,syn:["분담금","부담금","납부할","납입할","총액","금액"]},
+    {k:"unit",label:"동호수",syn:["동호수","동호","동/호","호수","물건","주소"]},
+    {k:"tel",label:"연락처",syn:["연락처","휴대폰","핸드폰","전화","hp"]},
+    {k:"no",label:"조합원번호",syn:["조합원번호","번호","no","순번"]},
+  ],
+  dep:[
+    {k:"vacct",label:"가상계좌번호",req:1,syn:["가상계좌","계좌번호","계좌"]},
+    {k:"date",label:"입금일(일시)",req:1,syn:["입금일","거래일","일시","일자","날짜"]},
+    {k:"amount",label:"입금액",req:1,syn:["입금액","입금금액","거래금액","금액"]},
+    {k:"time",label:"입금시간",syn:["시간","시각"]},
+    {k:"payer",label:"입금자명",syn:["입금자","입금인","의뢰인","보낸분","보낸사람","예금주","성명"]},
+    {k:"memo",label:"비고",syn:["비고","적요","메모","내용"]},
+  ]};
+let pending=null, pickKind="";
+function pick(kind){ pickKind=kind; const f=$("fileInput"); f.value=""; f.click(); }
+$("fileInput").addEventListener("change",ev=>{
+  const file=ev.target.files[0]; if(!file) return;
+  const r=new FileReader();
+  r.onload=e=>{
+    try{
+      const wb=XLSX.read(new Uint8Array(e.target.result),{type:"array"});
+      // 시트가 여러 개면 이름에 '명부' / '입금'이 들어간 시트를 우선 사용
+      const want=pickKind==="mem"?["명부","조합원"]:["입금","수납","거래"];
+      const sn=wb.SheetNames.find(n=>want.some(w=>n.includes(w)))||wb.SheetNames[0];
+      const aoa=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:""});
+      startMapping(pickKind,file.name,aoa);
+    }catch(err){ alert("엑셀 파일을 읽을 수 없습니다: "+err.message); }
+  };
+  r.readAsArrayBuffer(file);
+});
+function norm(s){ return String(s).replace(/\s/g,"").toLowerCase(); }
+function startMapping(kind,fname,aoa){
+  const F=FIELDS[kind];
+  // 제목 줄 찾기: 위쪽 20줄 중 필드 이름이 가장 많이 들어 있는 줄
+  let hi=0,best=-1;
+  aoa.slice(0,20).forEach((row,i)=>{ const cells=row.map(norm);
+    const sc=F.filter(f=>cells.some(c=>c&&f.syn.some(s=>c.includes(norm(s))))).length;
+    if(sc>best){ best=sc; hi=i; } });
+  const header=(aoa[hi]||[]).map(h=>String(h).trim());
+  // 열 자동 인식: 앞쪽 동의어일수록 우선, 이미 쓴 열은 건너뜀
+  const used=new Set(), map={};
+  F.forEach(f=>{ map[f.k]=-1;
+    for(const s of f.syn){ const i=header.findIndex((h,idx)=>!used.has(idx)&&h&&norm(h).includes(norm(s)));
+      if(i>=0){ map[f.k]=i; used.add(i); break; } } });
+  pending={kind,fname,aoa,hi,header,map};
+  drawMapping();
+}
+function drawMapping(){
+  const p=pending, F=FIELDS[p.kind];
+  const opts=sel=>`<option value="-1">(없음)</option>`+p.header.map((h,i)=>`<option value="${i}" ${i===sel?"selected":""}>${esc(h||"("+(i+1)+"번째 열)")}</option>`).join("");
+  const sample=p.aoa[p.hi+1]||[];
+  $("map-"+p.kind).innerHTML=`<div class="box"><h3>열 연결 확인 – ${esc(p.fname)}</h3>
+    <p class="desc">${p.hi+1}번째 줄을 제목 줄로 인식했습니다. 자료 ${p.aoa.length-p.hi-1}줄. 자동으로 연결된 열이 맞는지 확인하고 틀리면 바꿔 주세요.</p>
+    ${F.map(f=>`<div class="maprow"><label>${f.label}${f.req?' <span class="req">*</span>':""}</label>
+      <select data-map="${f.k}">${opts(p.map[f.k])}</select>
+      <span class="status">예: ${esc(p.map[f.k]>=0?sample[p.map[f.k]]:"")}</span></div>`).join("")}
+    <div class="bar"><button class="btn primary" onclick="doImport()">가져오기</button>
+      <button class="btn" onclick="cancelMapping()">취소</button></div></div>`;
+}
+function cancelMapping(){ if(pending) $("map-"+pending.kind).innerHTML=""; pending=null; }
+function doImport(){
+  const p=pending, F=FIELDS[p.kind];
+  const miss=F.filter(f=>f.req&&p.map[f.k]<0).map(f=>f.label);
+  if(miss.length){ alert("필수 열을 연결해 주세요: "+miss.join(", ")); return; }
+  const get=(row,k)=>p.map[k]>=0?row[p.map[k]]:"";
+  const body=p.aoa.slice(p.hi+1);
+  let add=0, upd=0, skip=0, dup=0, msg="";
+  if(p.kind==="mem"){
+    const idx=new Map(S.members.map((m,i)=>[m.vacct,i]));
+    body.forEach(row=>{
+      const v=acct(get(row,"vacct")), name=String(get(row,"name")).trim(), total=money(get(row,"total"));
+      if(!v||!name){ if(row.some(c=>String(c).trim()!=="")) skip++; return; }
+      const m={vacct:v,vacctRaw:String(typeof get(row,"vacct")==="number"?v:get(row,"vacct")).trim(),name,
+               total:isFinite(total)?Math.round(total):0,unit:String(get(row,"unit")).trim(),
+               tel:String(get(row,"tel")).trim(),no:String(get(row,"no")).trim()};
+      if(idx.has(v)){ S.members[idx.get(v)]=m; upd++; } else { idx.set(v,S.members.length); S.members.push(m); add++; }
+    });
+    msg=`명부: 신규 ${add}명, 수정 ${upd}명`+(skip?`, 건너뜀 ${skip}줄(가상계좌·이름 없음)`:"");
+  }else{
+    const have=new Set(S.deps.map(d=>d.id)), seen=new Map();
+    body.forEach(row=>{
+      const v=acct(get(row,"vacct")), dt=parseDate(get(row,"date")), amt=money(get(row,"amount"));
+      if(!v||!dt||!isFinite(amt)||amt<=0){ if(row.some(c=>String(c).trim()!=="")) skip++; return; }
+      const time=(p.map.time>=0?parseTime(get(row,"time")):"")||dt.time;
+      const payer=String(get(row,"payer")).trim();
+      // 중복 판정용 고유값: 날짜+시간+계좌+금액+입금자 (같은 파일 안에서 완전히 같은 줄은 순번을 붙여 구분)
+      const base=[dt.date,time,v,Math.round(amt),payer].join("|");
+      const nth=(seen.get(base)||0)+1; seen.set(base,nth);
+      const id=base+"#"+nth;
+      if(have.has(id)){ dup++; return; }
+      have.add(id);
+      S.deps.push({id,date:dt.date,time,vacct:v,vacctRaw:String(typeof get(row,"vacct")==="number"?v:get(row,"vacct")).trim(),
+                   payer,amount:Math.round(amt),memo:String(get(row,"memo")).trim(),mk:""});
+      add++;
+    });
+    msg=`입금내역: 신규 ${add}건`+(dup?`, 중복 제외 ${dup}건`:"")+(skip?`, 건너뜀 ${skip}줄(날짜·금액·계좌 인식 불가)`:"");
+  }
+  $("map-"+p.kind).innerHTML=`<div class="box"><b class="good">✔ ${esc(msg)}</b></div>`;
+  pending=null; save(); render(); flash(msg);
+}
+
+/* =====================================================================
+   7. 엑셀 내보내기
+   ===================================================================== */
+const VIEW_NAME={board:"조합원별현황",daily:"일별수납",monthly:"월별수납",deps:"입금내역"};
+function exportView(v){
+  const lv=lastView["t-"+v]; if(!lv||!lv.rows.length){ flash("내보낼 자료가 없습니다"); return; }
+  let name=VIEW_NAME[v];
+  if(v==="board"){ const f=FILTERS.find(f=>f[0]===filter); if(filter!=="all") name=f[1]+"목록"; }
+  downloadBook(name,[{name,ws:toSheet(lv.cols,lv.rows,true)}]);
+}
+function exportAll(){
+  if(!S.members.length&&!S.deps.length){ flash("내보낼 자료가 없습니다"); return; }
+  const C=compute(), R=C.rows;
+  const deps=S.deps.slice().sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+  downloadBook("추가분담금_수납관리",[
+    {name:"조합원별현황",ws:toSheet(COL_BOARD,R,true)},
+    {name:"납부자",ws:toSheet(COL_BOARD,R.filter(r=>r.paid>0).sort((a,b)=>b.paid-a.paid),true)},
+    {name:"미납자",ws:toSheet(COL_BOARD,R.filter(r=>r.unpaid>0).sort((a,b)=>b.unpaid-a.unpaid),true)},
+    {name:"연체자",ws:toSheet(COL_BOARD,R.filter(r=>r.overdue>0).sort((a,b)=>b.overdue-a.overdue),true)},
+    {name:"일별수납",ws:toSheet(COL_DAILY,group(S.deps,d=>d.date),true)},
+    {name:"월별수납",ws:toSheet(COL_MONTHLY,group(S.deps,d=>d.date.slice(0,7)),true)},
+    {name:"입금내역",ws:toSheet(COL_DEPS,deps,true)},
+    {name:"미매칭입금",ws:toSheet(COL_DEPS,C.unmatched,true)},
+  ]);
+}
+function smsText(r,asOf){
+  const map={이름:r.m.name,동호수:r.m.unit,가상계좌:r.m.vacctRaw||r.m.vacct,분담금:comma(r.total),납부액:comma(r.paid),
+             미납액:comma(r.unpaid),연체액:comma(r.overdue),기준일:asOf};
+  return (S.sms||DEFAULT_SMS).replace(/\{([^}]+)\}/g,(a,k)=>k in map?map[k]:a);
+}
+function exportSms(){
+  const lv=lastView["t-board"]; if(!lv||!lv.rows.length){ flash("내보낼 자료가 없습니다"); return; }
+  const asOf=S.asOf||today();
+  const cols=[{h:"조합원명",v:r=>r.m.name},{h:"연락처",v:r=>r.m.tel},{h:"동호수",v:r=>r.m.unit},
+    {h:"가상계좌",v:r=>r.m.vacctRaw||r.m.vacct},{h:"미납액",v:r=>r.unpaid,n:1},{h:"연체액",v:r=>r.overdue,n:1},
+    {h:"문자 문구",v:r=>smsText(r,asOf)}];
+  downloadBook("문자발송용",[{name:"문자발송용",ws:toSheet(cols,lv.rows,false)}]);
+}
+
+/* =====================================================================
+   8. 양식 예시 · 예시 자료 · 백업
+   ===================================================================== */
+// 예시 자료 100명 만들기 (모두 가상의 인물·계좌). 매번 같은 결과가 나오도록 고정된 난수를 사용
+function makeSample(){
+  let seed=20261215; const rnd=()=>(seed=(seed*1103515245+12345)%2147483648)/2147483648;
+  const ri=(a,b)=>a+Math.floor(rnd()*(b-a+1)), p2=n=>String(n).padStart(2,"0");
+  const sur="김이박최정강조윤장임한오서신권황안송류홍", g1="민서지현수영준도하예성재우경태", g2="준연우희진아호윤빈원현수민영훈";
+  const when=(mo,d1,d2)=>"2026-"+p2(mo)+"-"+p2(ri(d1,d2))+" "+p2(ri(9,17))+":"+p2(ri(0,59))+":"+p2(ri(0,59));
+  const mem=[["조합원번호","조합원명","동호수","연락처","가상계좌번호","분담금"]];
+  const dep=[];
+  for(let i=1;i<=100;i++){
+    const name=sur[ri(0,sur.length-1)]+g1[ri(0,g1.length-1)]+g2[ri(0,g2.length-1)];
+    const ac="562012345"+String(10000+i), total=ri(50,200)*1000000;
+    mem.push([String(i).padStart(3,"0"),name,(101+Math.floor((i-1)/20))+"동 "+(ri(1,15)*100+ri(1,4))+"호",
+              "010-0000-"+String(i).padStart(4,"0"),ac,total]);
+    const r=rnd();                                   // 납부 유형을 섞음
+    if(r<0.30){ dep.push([when(10,5,28),ac,name,total,"일시납"]); }
+    else if(r<0.45){ dep.push([when(10,5,28),ac,name,total*0.1,""],[when(11,3,27),ac,name,total*0.6,""],[when(12,1,14),ac,name,total*0.3,""]); }
+    else if(r<0.70){ dep.push([when(10,5,28),ac,name,total*0.1,""],[when(11,3,27),ac,name,total*0.6,""]); }
+    else if(r<0.85){ dep.push([when(10,5,30),ac,name,total*0.1,""]); if(rnd()<0.5) dep.push([when(11,10,29),ac,name,ri(5,30)*1000000,"일부 납부"]); }
+    // 나머지 15%는 한 번도 내지 않은 미납자
+  }
+  dep.push([when(11,5,25),"56201234599901","홍길동",5000000,"명부에 없는 계좌"],
+           [when(12,1,10),"56201234599902","(주)가나다",12000000,"명부에 없는 계좌"],
+           [when(12,1,10),"56201234599903","미상",3000000,"명부에 없는 계좌"]);
+  dep.sort((x,y)=>x[0]<y[0]?-1:1);
+  return {mem,dep:[["입금일시","가상계좌번호","입금자명","입금액","비고"]].concat(dep)};
+}
+function downloadTemplate(){
+  const wb=XLSX.utils.book_new();
+  const sm=makeSample();
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(sm.mem),"조합원명부");
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(sm.dep),"입금내역");
+  XLSX.writeFile(wb,"수납관리_예시100명.xlsx");
+}
+function loadSample(){
+  if((S.members.length||S.deps.length)&&!confirm("현재 자료를 지우고 예시 자료를 넣을까요?")) return;
+  S=blank();
+  S.sched=[{name:"계약금",due:"2026-10-31",pct:10},{name:"중도금",due:"2026-11-30",pct:60},{name:"잔금",due:"2027-03-31",pct:30}];
+  S.asOf=today(); $("asOf").value=S.asOf; $("smsTpl").value=S.sms;
+  const sm=makeSample();
+  startMapping("mem","예시 명부 (100명)",sm.mem); doImport();
+  startMapping("dep","예시 입금내역",sm.dep); doImport();
+  showTab("board");
+}
+function backup(){
+  const blob=new Blob([JSON.stringify(S)],{type:"application/json"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob);
+  a.download="수납관리_백업_"+today().replace(/-/g,"")+".json"; document.body.appendChild(a); a.click(); a.remove();
+}
+$("restoreInput").addEventListener("change",ev=>{
+  const f=ev.target.files[0]; if(!f) return;
+  const r=new FileReader();
+  r.onload=e=>{ try{ const d=JSON.parse(e.target.result); if(!Array.isArray(d.members)||!Array.isArray(d.deps)) throw new Error("수납관리 백업 파일이 아닙니다");
+      S=Object.assign(blank(),d); save(); init(); flash("백업을 불러왔습니다"); }catch(err){ alert("불러오기 실패: "+err.message); } };
+  r.readAsText(f,"utf-8"); ev.target.value="";
+});
+function clearDeps(){ if(!confirm("입금내역을 모두 지울까요? (명부는 유지)")) return; S.deps=[]; save(); render(); }
+function clearAll(){ if(!confirm("명부와 입금내역을 모두 지울까요?")) return; S=blank(); save(); init(); }
+
+/* =====================================================================
+   9. 화면 조작 연결
+   ===================================================================== */
+function showTab(t){
+  document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));
+  document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id==="v-"+t));
+}
+$("tabs").addEventListener("click",e=>{ const b=e.target.closest(".tab"); if(b) showTab(b.dataset.tab); });
+document.addEventListener("click",e=>{
+  const t=e.target;
+  if(t.dataset.f){ filter=t.dataset.f; delete sortState["t-board"]; render(); }
+  if(t.dataset.df){ depFilter=t.dataset.df; document.querySelectorAll("[data-df]").forEach(c=>c.classList.toggle("on",c===t)); render(); }
+  if(t.dataset.sdel!=null){ if(S.sched.length>1){ S.sched.splice(+t.dataset.sdel,1); save(); render(); } }
+  if(t.dataset.unassign){ const d=S.deps.find(d=>d.id===t.dataset.unassign); if(d){ d.mk=""; save(); render(); } }
+});
+document.addEventListener("change",e=>{
+  const t=e.target;
+  if(t.dataset.map){ pending.map[t.dataset.map]=+t.value; drawMapping(); }
+  if(t.dataset.s!=null){ S.sched[+t.dataset.s][t.dataset.k]=t.dataset.k==="pct"?(Number(t.value)||0):t.value; save(); render(); }
+  if(t.id==="asOf"){ S.asOf=t.value; save(); render(); }
+  if(t.id==="smsTpl"){ S.sms=t.value; save(); }
+  if(t.id==="dailyMonth") render();
+  if(t.dataset.assign){                                   // 미매칭 입금을 조합원에게 직접 연결
+    const v=acct(t.value.split("|").pop());
+    const m=S.members.find(m=>m.vacct===v);
+    const d=S.deps.find(d=>d.id===t.dataset.assign);
+    if(m&&d){ d.mk=m.vacct; save(); render(); flash(m.name+" 조합원에게 연결했습니다"); }
+    else if(t.value.trim()) flash("목록에서 조합원을 선택해 주세요");
+  }
+});
+$("q").addEventListener("input",render);
+
+function init(){
+  $("asOf").value=S.asOf||today();
+  $("smsTpl").value=S.sms||DEFAULT_SMS;
+  render();
+  if(!S.members.length) showTab("setup");
+}
+load(); init();
+</script>
+</body>
+</html>
