@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>재건축 · 재개발 추가분담금 계산서</title>
+<style>
+  :root{
+    --line:#333; --line-soft:#bbb; --head-bg:#ececec; --subhead-bg:#f5f5f5;
+    --ink:#111; --muted:#666; --accent:#1f3a5f;
+    --page-bg:#eef0f2; --panel:#fff; --focus:#fffbe6;
+    --pay:#b3261e; --refund:#1a6b3c;
+  }
+  @media screen and (prefers-color-scheme:dark){
+    :root{
+      --line:#c9c9c9; --line-soft:#5f5f5f; --head-bg:#2b3038; --subhead-bg:#23272e;
+      --ink:#eaeaea; --muted:#9aa0a6; --accent:#8fb3e0;
+      --page-bg:#14171b; --panel:#1b1f25; --focus:#3a3520;
+      --pay:#ff8a80; --refund:#7bd29a;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    background:var(--page-bg); color:var(--ink);
+    font-family:"맑은 고딕","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",-apple-system,sans-serif;
+    font-size:14px; line-height:1.45;
+  }
+
+  /* ===== 툴바 ===== */
+  .toolbar{
+    position:sticky; top:0; z-index:20;
+    background:var(--panel); border-bottom:1px solid var(--line-soft);
+    padding:10px 14px; display:flex; gap:8px; flex-wrap:wrap; align-items:center;
+  }
+  .toolbar .title{font-weight:700; color:var(--accent); margin-right:auto; font-size:15px}
+  .btn{
+    font-family:inherit; font-size:14px; cursor:pointer; text-decoration:none; display:inline-block;
+    border:1px solid var(--line); background:var(--panel); color:var(--ink);
+    padding:9px 14px; border-radius:6px; -webkit-tap-highlight-color:transparent;
+  }
+  .btn:hover{background:var(--head-bg)}
+  .btn:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+  .btn.primary{background:var(--accent); color:#fff; border-color:var(--accent)}
+  .btn.small{padding:5px 10px; font-size:13px; white-space:nowrap; flex:0 0 auto}
+  .paytbl td.pct{width:90px}
+  .status{font-size:12px; color:var(--muted); flex-basis:100%}
+
+  /* ===== 문서 ===== */
+  .page{max-width:900px; margin:18px auto; background:var(--panel);
+    padding:26px 30px; border:1px solid var(--line-soft)}
+  .doc-title{text-align:center; font-size:22px; font-weight:800; letter-spacing:6px; margin:0 0 4px}
+  .doc-sub{text-align:center; color:var(--muted); font-size:12px; margin:0 0 16px}
+
+  table{width:100%; border-collapse:collapse}
+  .info{table-layout:fixed}
+  .info th{border:1px solid var(--line); background:var(--head-bg);
+    font-weight:700; padding:6px 8px; white-space:nowrap; width:112px; text-align:center; font-size:13px}
+  .info td{border:1px solid var(--line); padding:0}
+  input[type=text]{width:100%; border:0; outline:0; background:transparent;
+    padding:8px; font:inherit; color:var(--ink)}
+  input[type=text]:focus{background:var(--focus)}
+  input.num{text-align:right; font-variant-numeric:tabular-nums}
+
+  .section{margin-top:18px}
+  .sec-h{font-weight:700; font-size:15px; padding:6px 2px; border-bottom:2px solid var(--line);
+    display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+  .sec-h .opt{font-weight:400; font-size:13px; margin-left:auto; display:flex; gap:12px}
+  .sec-h label{cursor:pointer; display:flex; align-items:center; gap:4px}
+
+  .calc{border:1px solid var(--line); border-top:0; table-layout:fixed}
+  .calc th,.calc td{border:1px solid var(--line-soft); vertical-align:middle}
+  .calc th{background:var(--subhead-bg); font-weight:700; font-size:13px; padding:7px 8px; text-align:left}
+  .calc th.w{width:38%}
+  .calc td{padding:0}
+  .calc td.unit{width:44px; text-align:center; color:var(--muted); font-size:12px; padding:0 4px}
+  .calc td.kor{width:26%; color:var(--muted); font-size:12px; padding:0 8px}
+  .calc tr.result th,.calc tr.result td{background:var(--head-bg)}
+  .out{display:block; padding:8px; text-align:right; font-weight:700; font-variant-numeric:tabular-nums}
+  .hint{font-weight:400; color:var(--muted); font-size:11.5px; display:block}
+
+  .rows thead th{background:var(--head-bg); text-align:center; font-size:12px; padding:6px 4px}
+  .rows .c-sel{width:52px; text-align:center}
+  .rows .c-del{width:44px; text-align:center}
+  .rows .c-amt{width:24%}
+  .rows .c-res{width:27%}
+  .rows td.c-res{padding:6px 8px; text-align:right; font-variant-numeric:tabular-nums}
+  .tag{display:inline-block; font-size:11px; font-weight:700; padding:1px 6px; border-radius:10px;
+    border:1px solid currentColor; margin-left:6px; white-space:nowrap}
+  .pay{color:var(--pay)} .refund{color:var(--refund)}
+  .rowbar{margin-top:8px; display:flex; gap:8px; align-items:center; font-size:12px; color:var(--muted)}
+  .xbtn{border:0; background:transparent; color:var(--muted); cursor:pointer; font-size:16px; padding:4px 8px}
+  .xbtn:hover{color:var(--pay)}
+  input[type=radio]{width:17px; height:17px; accent-color:var(--accent); margin:0; cursor:pointer}
+
+  .summary{margin-top:10px; border:2px solid var(--line); padding:12px 14px;
+    display:flex; align-items:baseline; gap:12px; flex-wrap:wrap}
+  .summary .lbl{font-weight:700}
+  .summary .big{font-size:20px; font-weight:800; margin-left:auto; font-variant-numeric:tabular-nums}
+  .summary .sub{flex-basis:100%; text-align:right; color:var(--muted); font-size:12px}
+
+  textarea.grow{width:100%; border:1px solid var(--line); border-radius:5px; padding:10px; margin-top:6px;
+    font:inherit; color:var(--ink); background:var(--panel); line-height:1.6;
+    min-height:80px; resize:vertical; overflow:hidden}
+  textarea.grow:focus{outline:0; background:var(--focus)}
+
+  .notes{margin-top:16px; border-top:1px solid var(--line-soft); padding-top:10px;
+    font-size:11.5px; color:var(--muted); line-height:1.7}
+  .notes b{color:var(--ink)}
+  .footnote{margin-top:10px; font-size:11px; color:var(--muted); text-align:right}
+  .hide{display:none !important}
+
+  /* ===== 모바일 ===== */
+  @media screen and (max-width:640px){
+    body{font-size:15px}
+    .page{margin:0; padding:14px; border:0}
+    .doc-title{font-size:18px; letter-spacing:2px}
+    .info,.info tbody,.info tr,.info td,.info th{display:block; width:100%}
+    .info th{text-align:left; border-bottom:0}
+    .info td{border-top:0; margin-bottom:8px}
+    .calc td.kor{display:none}
+    .calc th.w{width:44%}
+    .rows .c-res{width:30%}
+    .calc td.unit{width:30px}
+    .paytbl th.w{width:26%}
+    .paytbl td.pct{width:58px}
+    .paytbl .hint{display:none}
+    input[type=text],textarea.grow{font-size:16px}
+    .toolbar .title{flex-basis:100%; margin-bottom:2px}
+    .btn{flex:1 1 auto; text-align:center}
+    .sec-h .opt{margin-left:0; flex-basis:100%}
+  }
+
+  /* ===== 인쇄 ===== */
+  @media print{
+    @page{size:A4; margin:12mm}
+    body{background:#fff; color:#000; font-size:11px}
+    .toolbar,.no-print{display:none !important}
+    .page{max-width:none; margin:0; padding:0; border:0; background:#fff}
+    .section,.summary{break-inside:avoid}
+    .section{margin-top:12px}
+    input[type=text],textarea.grow{color:#000}
+    .calc,.calc th,.calc td,.info,.info th,.info td,.summary{border-color:#000 !important}
+    .calc th,.info th,.calc tr.result th,.calc tr.result td,.rows thead th{background:#e9e9e9 !important;
+      -webkit-print-color-adjust:exact; print-color-adjust:exact}
+    .pay,.refund{color:#000}
+    .calc td.kor,.notes,.footnote,.hint{color:#333}
+    textarea.grow{border:1px solid #000; overflow:visible; background:#fff}
+  }
+</style>
+</head>
+<body>
+
+<div class="toolbar no-print">
+  <span class="title">재건축 · 재개발 추가분담금 계산서</span>
+  <a class="btn" href="./">← 기장 의뢰서</a>
+  <button class="btn" onclick="loadFile()">📂 불러오기</button>
+  <input type="file" id="fileInput" accept=".json" style="display:none" onchange="onFilePicked(event)">
+  <button class="btn" onclick="saveFile()">💾 저장</button>
+  <button class="btn primary" onclick="printPdf()">🖨️ PDF 저장</button>
+  <button class="btn" onclick="clearAll()">🗑 초기화</button>
+  <span class="status" id="status"></span>
+</div>
+
+<div class="page">
+  <h1 class="doc-title">추 가 분 담 금 계 산 서</h1>
+  <p class="doc-sub">재건축 · 재개발 조합원 분담금 추정</p>
+
+  <table class="info"><tbody>
+    <tr><th>사업장(구역)명</th><td><input type="text" data-info="site"></td>
+        <th>조합원명</th><td><input type="text" data-info="member"></td></tr>
+    <tr><th>종전자산 소재지</th><td><input type="text" data-info="addr"></td>
+        <th>연락처</th><td><input type="text" data-info="tel"></td></tr>
+    <tr><th>작성자</th><td><input type="text" data-info="writer"></td>
+        <th>작성일</th><td><input type="text" data-info="write_date"></td></tr>
+  </tbody></table>
+
+  <!-- 1. 비례율 -->
+  <div class="section">
+    <div class="sec-h">1. 비례율
+      <span class="opt no-print">
+        <label><input type="radio" name="mode" value="calc" checked> 사업수지로 계산</label>
+        <label><input type="radio" name="mode" value="direct"> 직접 입력</label>
+      </span>
+    </div>
+    <table class="calc"><tbody>
+      <tr class="mode-calc"><th class="w">① 총수입 <span class="hint">종후자산 총평가액 (조합원 + 일반분양 수입)</span></th>
+        <td><input type="text" class="num money" inputmode="numeric" data-num="income"></td>
+        <td class="unit">원</td><td class="kor" data-kor="income"></td></tr>
+      <tr class="mode-calc"><th class="w">② 총사업비 <span class="hint">공사비 + 기타 사업비</span></th>
+        <td><input type="text" class="num money" inputmode="numeric" data-num="cost"></td>
+        <td class="unit">원</td><td class="kor" data-kor="cost"></td></tr>
+      <tr class="mode-calc"><th class="w">③ 종전자산 총평가액 <span class="hint">조합원 전체 종전자산 감정평가 합계</span></th>
+        <td><input type="text" class="num money" inputmode="numeric" data-num="prevTotal"></td>
+        <td class="unit">원</td><td class="kor" data-kor="prevTotal"></td></tr>
+      <tr class="result"><th class="w">비례율 <span class="hint mode-calc">(① − ②) ÷ ③ × 100</span></th>
+        <td><span class="out mode-calc" id="ratioOut">-</span>
+            <input type="text" class="num mode-direct hide" inputmode="decimal" data-num="ratioDirect" placeholder="예) 105.32"></td>
+        <td class="unit">%</td><td class="kor"></td></tr>
+    </tbody></table>
+  </div>
+
+  <!-- 2. 권리가액 -->
+  <div class="section">
+    <div class="sec-h">2. 권리가액</div>
+    <table class="calc"><tbody>
+      <tr><th class="w">④ 종전자산 감정평가액 <span class="hint">해당 조합원 소유분</span></th>
+        <td><input type="text" class="num money" inputmode="numeric" data-num="prevMine"></td>
+        <td class="unit">원</td><td class="kor" data-kor="prevMine"></td></tr>
+      <tr class="result"><th class="w">권리가액 <span class="hint">④ × 비례율</span></th>
+        <td><span class="out" id="rightOut">-</span></td>
+        <td class="unit">원</td><td class="kor" id="rightKor"></td></tr>
+    </tbody></table>
+  </div>
+
+  <!-- 3. 평형별 분담금 -->
+  <div class="section">
+    <div class="sec-h">3. 분양 평형별 추가분담금</div>
+    <table class="calc rows">
+      <thead><tr>
+        <th class="c-sel">선택</th><th>평형 · 타입</th><th class="c-amt">조합원 분양가 (원)</th>
+        <th class="c-res">추가분담금 (원)</th><th class="c-del no-print"></th>
+      </tr></thead>
+      <tbody id="rowsBody"></tbody>
+    </table>
+    <div class="rowbar no-print">
+      <button class="btn small" onclick="addRow()">＋ 평형 추가</button>
+      <span>‘선택’한 평형 기준으로 아래 결과와 납부 일정이 계산됩니다.</span>
+    </div>
+
+    <div class="summary">
+      <span class="lbl" id="sumLabel">추가분담금</span>
+      <span class="big" id="sumBig">-</span>
+      <span class="sub" id="sumSub">조합원 분양가 − 권리가액</span>
+    </div>
+  </div>
+
+  <!-- 4. 납부 일정 -->
+  <div class="section" id="paySection">
+    <div class="sec-h">4. 납부 일정 (추정)</div>
+    <table class="calc paytbl"><tbody>
+      <tr><th class="w">계약금</th>
+        <td class="pct"><input type="text" class="num" inputmode="decimal" data-num="payA"></td><td class="unit">%</td>
+        <td><span class="out" id="payAOut">-</span></td><td class="unit">원</td></tr>
+      <tr><th class="w">중도금</th>
+        <td><input type="text" class="num" inputmode="decimal" data-num="payB"></td><td class="unit">%</td>
+        <td><span class="out" id="payBOut">-</span></td><td class="unit">원</td></tr>
+      <tr><th class="w">잔금 <span class="hint">100% − 계약금 − 중도금 (자동)</span></th>
+        <td><span class="out" id="payCPct">-</span></td><td class="unit">%</td>
+        <td><span class="out" id="payCOut">-</span></td><td class="unit">원</td></tr>
+    </tbody></table>
+  </div>
+
+  <div class="section">
+    <div class="sec-h">메모</div>
+    <textarea class="grow" data-info="memo" rows="3"
+      placeholder="이주비 대출, 옵션 비용, 취득세 등 별도 부담 사항을 자유롭게 기재"></textarea>
+  </div>
+
+  <div class="notes">
+    <b>계산식</b> · 비례율 = (총수입 − 총사업비) ÷ 종전자산 총평가액 × 100 &nbsp;/&nbsp;
+    권리가액 = 종전자산 감정평가액 × 비례율 &nbsp;/&nbsp; 추가분담금 = 조합원 분양가 − 권리가액<br>
+    · 결과가 <b>(+)</b>이면 조합원이 납부할 분담금, <b>(−)</b>이면 조합으로부터 받는 환급금(청산금)입니다.<br>
+    · 비례율은 관리처분계획 및 사업 진행에 따라 변동되므로 본 계산은 추정치이며, 확정 금액은 조합 통지를 따릅니다.
+  </div>
+  <p class="footnote">본 문서는 내부 업무용 자료입니다.</p>
+</div>
+
+<script>
+/* ===== 숫자 도우미 ===== */
+// "1,234,000" 같은 글자를 숫자로 바꿈 (빈칸이면 null)
+function toNum(s){
+  const t=String(s==null?"":s).replace(/[^0-9.\-]/g,"");
+  if(t===""||t==="-"||t===".") return null;
+  const n=Number(t); return isFinite(n)?n:null;
+}
+// 숫자에 천 단위 쉼표
+function comma(n){ return Math.round(n).toLocaleString("ko-KR"); }
+// 1억 2,345만원 식의 읽기 쉬운 표기
+function kor(n){
+  if(n==null) return "";
+  const sign=n<0?"−":""; let v=Math.abs(Math.round(n));
+  if(v<10000) return sign+comma(v)+"원";
+  const jo=Math.floor(v/1e12); v%=1e12;
+  const eok=Math.floor(v/1e8); v%=1e8;
+  const man=Math.floor(v/1e4);
+  const p=[]; if(jo) p.push(comma(jo)+"조"); if(eok) p.push(comma(eok)+"억"); if(man) p.push(comma(man)+"만");
+  return sign+p.join(" ")+"원";
+}
+// 금액 입력칸: 입력 중 쉼표 자동 삽입 (커서 위치 유지)
+function formatMoneyInput(el){
+  const before=el.value.slice(0,el.selectionStart).replace(/[^0-9]/g,"").length;
+  const digits=el.value.replace(/[^0-9]/g,"").replace(/^0+(?=\d)/,"");
+  el.value=digits?Number(digits).toLocaleString("ko-KR"):"";
+  let pos=0, seen=0;
+  while(pos<el.value.length && seen<before){ if(/[0-9]/.test(el.value[pos])) seen++; pos++; }
+  try{ el.setSelectionRange(pos,pos); }catch(e){}
+}
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+
+/* ===== 평형 행 ===== */
+const DEFAULT_ROWS=[{name:"59㎡",price:""},{name:"84㎡",price:""}];
+let rows=JSON.parse(JSON.stringify(DEFAULT_ROWS));
+let sel=0;                                  // '선택'된 행 번호
+
+function renderRows(){
+  let h="";
+  rows.forEach((r,i)=>{
+    h+=`<tr>
+      <td class="c-sel"><input type="radio" name="sel" value="${i}" ${i===sel?"checked":""}></td>
+      <td><input type="text" data-row="${i}" data-f="name" value="${esc(r.name)}" placeholder="예) 84㎡ A타입"></td>
+      <td class="c-amt"><input type="text" class="num money" inputmode="numeric" data-row="${i}" data-f="price" value="${esc(r.price)}"></td>
+      <td class="c-res" id="res${i}">-</td>
+      <td class="c-del no-print"><button class="xbtn" title="삭제" onclick="delRow(${i})">✕</button></td>
+    </tr>`;
+  });
+  document.getElementById("rowsBody").innerHTML=h;
+}
+function addRow(){ rows.push({name:"",price:""}); renderRows(); recalc(); autosave(); }
+function delRow(i){
+  if(rows.length<=1){ flash("최소 1개 행은 필요합니다"); return; }
+  rows.splice(i,1);
+  if(sel===i) sel=0; else if(sel>i) sel--;
+  renderRows(); recalc(); autosave();
+}
+
+/* ===== 계산 ===== */
+function numOf(key){ const el=document.querySelector(`[data-num="${key}"]`); return el?toNum(el.value):null; }
+function mode(){ return document.querySelector('input[name="mode"]:checked').value; }
+function setText(id,t){ document.getElementById(id).textContent=t; }
+
+function recalc(){
+  // 입력값 옆 한글 금액 표시
+  document.querySelectorAll("[data-kor]").forEach(td=>{ td.textContent=kor(numOf(td.dataset.kor)); });
+
+  // 1) 비례율
+  let ratio=null;
+  if(mode()==="calc"){
+    const inc=numOf("income"), cost=numOf("cost"), pt=numOf("prevTotal");
+    if(inc!=null && cost!=null && pt) ratio=(inc-cost)/pt*100;
+    setText("ratioOut", ratio==null?"-":ratio.toFixed(2));
+  }else{
+    ratio=numOf("ratioDirect");
+  }
+
+  // 2) 권리가액 = 종전자산 평가액 × 비례율
+  const mine=numOf("prevMine");
+  const right=(ratio!=null && mine!=null)?Math.round(mine*ratio/100):null;
+  setText("rightOut", right==null?"-":comma(right));
+  setText("rightKor", kor(right));
+
+  // 3) 평형별 분담금 = 분양가 − 권리가액
+  let chosen=null;
+  rows.forEach((r,i)=>{
+    const price=toNum(r.price);
+    const cell=document.getElementById("res"+i);
+    if(right==null || price==null){ cell.textContent="-"; return; }
+    const d=price-right;
+    cell.innerHTML=`<span class="${d>=0?"pay":"refund"}">${d<0?"−":""}${comma(Math.abs(d))}`
+      +`<span class="tag">${d>0?"납부":d<0?"환급":"없음"}</span></span>`;
+    if(i===sel) chosen=d;
+  });
+
+  // 요약
+  const big=document.getElementById("sumBig");
+  big.className="big";
+  if(chosen==null){
+    setText("sumLabel","추가분담금"); big.textContent="-";
+    setText("sumSub","조합원 분양가 − 권리가액");
+  }else{
+    const nm=rows[sel].name?`[${rows[sel].name}] `:"";
+    if(chosen>=0){ setText("sumLabel",nm+"납부할 추가분담금"); big.classList.add("pay"); }
+    else{ setText("sumLabel",nm+"받을 환급금(청산금)"); big.classList.add("refund"); }
+    big.textContent=comma(Math.abs(chosen))+" 원";
+    setText("sumSub",`${kor(Math.abs(chosen))}  ·  분양가 ${comma(toNum(rows[sel].price))} − 권리가액 ${comma(right)}`);
+  }
+
+  // 4) 납부 일정 (납부할 금액이 있을 때만 표시)
+  const showPay=!(chosen!=null && chosen<=0);
+  document.getElementById("paySection").classList.toggle("hide",!showPay);
+  const a=numOf("payA")||0, b=numOf("payB")||0, c=100-a-b;
+  setText("payCPct", c<0?"비율 초과":String(+c.toFixed(2)));
+  if(chosen!=null && chosen>0 && c>=0){
+    const A=Math.round(chosen*a/100), B=Math.round(chosen*b/100);
+    setText("payAOut",comma(A)); setText("payBOut",comma(B)); setText("payCOut",comma(chosen-A-B));
+  }else{ ["payAOut","payBOut","payCOut"].forEach(id=>setText(id,"-")); }
+}
+
+function applyMode(){
+  const m=mode();
+  document.querySelectorAll(".mode-calc").forEach(el=>el.classList.toggle("hide",m!=="calc"));
+  document.querySelectorAll(".mode-direct").forEach(el=>el.classList.toggle("hide",m!=="direct"));
+}
+
+/* ===== 상태 저장/복원 ===== */
+const LS_KEY="bundamDoc_v1";
+function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+
+function collect(){
+  const d={info:{},nums:{},mode:mode(),rows:rows,sel:sel};
+  document.querySelectorAll("[data-info]").forEach(el=>{ d.info[el.dataset.info]=el.value; });
+  document.querySelectorAll("[data-num]").forEach(el=>{ d.nums[el.dataset.num]=el.value; });
+  return d;
+}
+function apply(data){
+  data=data||{};
+  document.querySelectorAll("[data-info]").forEach(el=>{ el.value=(data.info&&data.info[el.dataset.info])||""; autoGrow(el); });
+  document.querySelectorAll("[data-num]").forEach(el=>{ el.value=(data.nums&&data.nums[el.dataset.num])||""; });
+  const m=data.mode==="direct"?"direct":"calc";
+  document.querySelector(`input[name="mode"][value="${m}"]`).checked=true;
+  rows=(Array.isArray(data.rows)&&data.rows.length)
+    ? data.rows.map(r=>({name:String(r.name||""),price:String(r.price||"")}))
+    : JSON.parse(JSON.stringify(DEFAULT_ROWS));
+  sel=(Number.isInteger(data.sel)&&data.sel>=0&&data.sel<rows.length)?data.sel:0;
+  setDefaults(); applyMode(); renderRows(); recalc();
+}
+function setDefaults(){
+  const set=(k,v)=>{ const el=document.querySelector(`[data-num="${k}"]`); if(el && el.value==="") el.value=v; };
+  set("payA","10"); set("payB","60");
+  const wd=document.querySelector('[data-info="write_date"]');
+  if(wd && !wd.value){
+    const d=new Date();
+    wd.value=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+  }
+}
+function autoGrow(el){
+  if(el && el.tagName==="TEXTAREA"){ el.style.height="auto"; el.style.height=(el.scrollHeight+2)+"px"; }
+}
+function autosave(){ lsSet(LS_KEY,JSON.stringify(collect())); flash("자동 저장됨"); }
+let flashTimer;
+function flash(msg){
+  const s=document.getElementById("status"); s.textContent=msg;
+  clearTimeout(flashTimer); flashTimer=setTimeout(()=>s.textContent="",1500);
+}
+
+/* ===== 파일 저장/불러오기 ===== */
+function todayStr(){
+  const d=new Date();
+  return `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}`;
+}
+function docName(){
+  const d=collect();
+  const name=[d.info.site,d.info.member].map(s=>(s||"").trim()).filter(Boolean).join("_")||"조합원";
+  const date=(d.info.write_date||"").replace(/[^0-9]/g,"")||todayStr();
+  return `추가분담금_${name}_${date}`;
+}
+function saveFile(){
+  const blob=new Blob([JSON.stringify(collect(),null,2)],{type:"application/json"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a"); a.href=url; a.download=docName()+".json";
+  document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+  flash("파일로 저장했습니다");
+}
+function loadFile(){ document.getElementById("fileInput").click(); }
+function onFilePicked(ev){
+  const file=ev.target.files[0]; if(!file) return;
+  const r=new FileReader();
+  r.onload=e=>{ try{ apply(JSON.parse(e.target.result)); autosave(); flash("불러왔습니다"); }
+               catch(err){ alert("파일을 읽을 수 없습니다: "+err.message); } };
+  r.readAsText(file,"utf-8"); ev.target.value="";
+}
+function clearAll(){
+  if(!confirm("입력한 내용을 모두 지울까요?")) return;
+  apply({}); autosave(); flash("초기화됨");
+}
+function printPdf(){
+  document.querySelectorAll("textarea").forEach(autoGrow);
+  const prev=document.title;
+  document.title=docName();
+  window.addEventListener("afterprint",()=>{ document.title=prev; },{once:true});
+  window.print();
+}
+
+/* ===== 시작 ===== */
+let saved=null;
+try{ saved=JSON.parse(lsGet(LS_KEY)||"null"); }catch(e){}
+apply(saved);
+
+document.addEventListener("input",e=>{
+  const el=e.target;
+  if(el.classList.contains("money")) formatMoneyInput(el);
+  if(el.dataset.row!=null) rows[+el.dataset.row][el.dataset.f]=el.value;
+  if(el.tagName==="TEXTAREA") autoGrow(el);
+  recalc(); autosave();
+});
+document.addEventListener("change",e=>{
+  const el=e.target;
+  if(el.name==="mode") applyMode();
+  if(el.name==="sel") sel=+el.value;
+  recalc(); autosave();
+});
+</script>
+</body>
+</html>
